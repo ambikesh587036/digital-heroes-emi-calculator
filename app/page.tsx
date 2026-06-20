@@ -10,15 +10,15 @@ export default function Home() {
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
               <p className="text-sm font-medium uppercase tracking-[0.28em] text-cyan-300">
-                Digital Heroes Trial Task
+                Precision Finance
               </p>
               <h1 className="mt-4 text-4xl font-semibold tracking-tight text-white sm:text-5xl">
                 Premium EMI Calculator
               </h1>
               <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-                Calculate monthly EMIs, total repayment, and interest outflow in
-                seconds with a premium fintech-style interface built for
-                production deployment on Vercel.
+                Plan your financial future with absolute precision. Compute your
+                monthly installments, total interest outflow, and visual
+                amortization schedules instantly.
               </p>
             </div>
 

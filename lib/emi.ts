@@ -23,9 +23,12 @@ export type AmortizationRow = {
   balance: number;
 };
 
+export const MAX_LOAN_AMOUNT = 10_000_000_000;
+export const MIN_LOAN_AMOUNT = 10_000;
+
 export const DEFAULT_EMI_INPUTS: EmiInputs = {
   principal: 2500000,
-  annualRate: 8.5,
+  annualRate: 25,
   tenure: 20,
   tenureUnit: "years",
 };
@@ -67,12 +70,52 @@ export const PRESET_LOANS: Array<{
   },
 ];
 
+/** Round to nearest rupee — use only at display / summary boundaries. */
+export function roundCurrency(value: number) {
+  return Math.round(value);
+}
+
 export function formatCurrency(value: number) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
     maximumFractionDigits: 0,
+  }).format(roundCurrency(value));
+}
+
+export function formatNumber(value: number) {
+  return new Intl.NumberFormat("en-IN", {
+    maximumFractionDigits: 0,
+  }).format(roundCurrency(value));
+}
+
+export function formatIndianInputNumber(value: number) {
+  if (!value) {
+    return "";
+  }
+
+  return new Intl.NumberFormat("en-IN", {
+    maximumFractionDigits: 0,
   }).format(value);
+}
+
+export function parseIndianInputNumber(
+  raw: string,
+  max: number = MAX_LOAN_AMOUNT,
+) {
+  const digitsOnly = raw.replace(/[^\d]/g, "");
+
+  if (!digitsOnly) {
+    return 0;
+  }
+
+  const parsed = parseInt(digitsOnly, 10);
+
+  if (Number.isNaN(parsed)) {
+    return 0;
+  }
+
+  return Math.min(parsed, max);
 }
 
 export function formatCompactCurrency(value: number) {
@@ -81,7 +124,26 @@ export function formatCompactCurrency(value: number) {
     currency: "INR",
     notation: "compact",
     maximumFractionDigits: 1,
-  }).format(value);
+  }).format(roundCurrency(value));
+}
+
+export function getBreakdownPercentages(
+  totalInterest: number,
+  totalPayable: number,
+) {
+  if (totalPayable <= 0) {
+    return {
+      principalSharePercentage: 0,
+      interestSharePercentage: 0,
+    };
+  }
+
+  const interestSharePercentage = Math.round(
+    (totalInterest / totalPayable) * 100,
+  );
+  const principalSharePercentage = 100 - interestSharePercentage;
+
+  return { principalSharePercentage, interestSharePercentage };
 }
 
 export function getValidationMessage({
@@ -89,12 +151,20 @@ export function getValidationMessage({
   annualRate,
   tenure,
 }: EmiInputs) {
-  if (!Number.isFinite(principal) || !Number.isFinite(annualRate) || !Number.isFinite(tenure)) {
+  if (
+    !Number.isFinite(principal) ||
+    !Number.isFinite(annualRate) ||
+    !Number.isFinite(tenure)
+  ) {
     return "Please enter valid numeric values for all fields.";
   }
 
   if (principal <= 0) {
     return "Loan amount must be greater than zero.";
+  }
+
+  if (principal > MAX_LOAN_AMOUNT) {
+    return `Loan amount cannot exceed ${formatCurrency(MAX_LOAN_AMOUNT)}.`;
   }
 
   if (annualRate < 0) {
@@ -109,57 +179,71 @@ export function getValidationMessage({
 }
 
 export function getLoanMonths(tenure: number, tenureUnit: TenureUnit) {
-  const months = tenureUnit === "years" ? tenure * 12 : tenure;
-  return Math.round(months);
+  const tenureInMonths = tenureUnit === "years" ? tenure * 12 : tenure;
+  return parseInt(String(tenureInMonths), 10);
 }
 
 export function calculateEmi(inputs: EmiInputs): EmiResults {
-  const months = getLoanMonths(inputs.tenure, inputs.tenureUnit);
-  const monthlyRate = inputs.annualRate / 12 / 100;
+  const p = parseFloat(String(inputs.principal));
+  const r = parseFloat(String(inputs.annualRate)) / 12 / 100;
+  const n = getLoanMonths(inputs.tenure, inputs.tenureUnit);
 
-  if (monthlyRate === 0) {
-    const emi = inputs.principal / months;
-    const totalPayable = emi * months;
+  if (r === 0) {
+    const exactEmi = p / n;
+    const monthlyEMI = Math.round(exactEmi);
+    const totalPayable = monthlyEMI * n;
+    const totalInterest = totalPayable - p;
 
     return {
-      emi,
+      emi: monthlyEMI,
       totalPayable,
-      totalInterest: totalPayable - inputs.principal,
-      months,
-      monthlyRate,
+      totalInterest,
+      months: n,
+      monthlyRate: r,
     };
   }
 
-  const growthFactor = Math.pow(1 + monthlyRate, months);
-  const emi =
-    (inputs.principal * monthlyRate * growthFactor) / (growthFactor - 1);
-  const totalPayable = emi * months;
-  const totalInterest = totalPayable - inputs.principal;
+  const exactEmi = (p * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+  const monthlyEMI = Math.round(exactEmi);
+  const totalPayable = monthlyEMI * n;
+  const totalInterest = totalPayable - p;
 
   return {
-    emi,
+    emi: monthlyEMI,
     totalPayable,
     totalInterest,
-    months,
-    monthlyRate,
+    months: n,
+    monthlyRate: r,
   };
 }
 
 export function buildAmortizationSchedule(inputs: EmiInputs) {
   const results = calculateEmi(inputs);
   const rows: AmortizationRow[] = [];
-  let balance = inputs.principal;
+  let balance = parseFloat(String(inputs.principal));
+  const monthlyEMI = results.emi;
 
   for (let month = 1; month <= results.months; month += 1) {
-    const interestPaid = results.monthlyRate === 0 ? 0 : balance * results.monthlyRate;
-    const principalPaid = Math.min(results.emi - interestPaid, balance);
+    const isLastMonth = month === results.months;
+    const interestPaid =
+      results.monthlyRate === 0 ? 0 : balance * results.monthlyRate;
+
+    let principalPaid =
+      results.monthlyRate === 0 ? monthlyEMI : monthlyEMI - interestPaid;
+
+    if (isLastMonth) {
+      principalPaid = balance;
+    } else {
+      principalPaid = Math.min(principalPaid, balance);
+    }
+
     balance = Math.max(balance - principalPaid, 0);
 
     rows.push({
       month,
-      emi: results.emi,
+      emi: monthlyEMI,
       principalPaid,
-      interestPaid,
+      interestPaid: isLastMonth ? monthlyEMI - principalPaid : interestPaid,
       balance,
     });
   }

@@ -39,6 +39,10 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
+.range-input {
+  transition: background-color 200ms ease-in-out;
+}
+
 .range-input::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
@@ -48,6 +52,11 @@ input[type="number"] {
   background: linear-gradient(135deg, #67e8f9 0%, #8b5cf6 100%);
   border: 2px solid rgba(255, 255, 255, 0.92);
   box-shadow: 0 10px 25px rgba(56, 189, 248, 0.35);
+  transition: transform 200ms ease-in-out, box-shadow 200ms ease-in-out;
+}
+
+.range-input:active::-webkit-slider-thumb {
+  transform: scale(1.08);
 }
 
 .range-input::-moz-range-thumb {
@@ -57,6 +66,11 @@ input[type="number"] {
   border-radius: 9999px;
   background: linear-gradient(135deg, #67e8f9 0%, #8b5cf6 100%);
   box-shadow: 0 10px 25px rgba(56, 189, 248, 0.35);
+  transition: transform 200ms ease-in-out, box-shadow 200ms ease-in-out;
+}
+
+.range-input:active::-moz-range-thumb {
+  transform: scale(1.08);
 }
 
 ::selection {
