@@ -37,7 +37,7 @@ npm install
 npm run dev
 ```
 
-3. Open [http://localhost:3000](http://localhost:3000)
+3. Open https://digital-heroes-emi-calculator-ecru.vercel.app/
 
 ## Production Build
 
